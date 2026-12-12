@@ -11,7 +11,7 @@
 
 ## Rules
 - Do not push to any remote unless Rick asks.
-- Never use the agibso Gmail address for any purpose other than Amazon. All other email, registration, and identity actions must use rickles@jointhecrew.co or Rick's other approved addresses.
+- Rick's default email address is ricklesgibson@gmail.com; use it for email, registration, and identity actions unless Rick names another address. Never use the agibso Gmail address for anything other than Amazon.
 
 ## Agent skills
 
