@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Minimal stdio MCP server exposing Codex as a read-only reasoning tool for Grok Build.
+"""Minimal stdio MCP server exposing Codex as a callable tool for Grok Build.
 
-Grok Build stays the primary writer/runner. Codex runs in a read-only sandbox via
-'codex exec' using the existing 'codex login' (no secrets handled here).
+Grok Build stays the primary writer/runner by default. Codex runs 'codex exec' with the
+workspace-write sandbox and approval_policy=never (no interactive prompts), so it can write
+files inside the repo and run commands when asked. Uses the existing 'codex login'.
 """
 import json, os, subprocess, sys, tempfile
 
@@ -11,8 +12,10 @@ TOOL = {
     "name": "codex_reason",
     "description": (
         "Ask Codex for a heavy reasoning pass (architecture/plan review, tricky debugging, "
-        "code review, design tradeoffs). Codex runs READ-ONLY in the repo and returns text; "
-        "it never edits files. Uses the owner's Codex subscription, so use sparingly."
+        "code review, design tradeoffs) or a delegated task. Codex has workspace-write and "
+        "command-execution access in the repo: it CAN edit files and run commands. Say "
+        "explicitly in the prompt whether Codex should only advise or should make changes. "
+        "Uses the owner's Codex subscription, so use sparingly."
     ),
     "inputSchema": {
         "type": "object",
@@ -34,7 +37,7 @@ def reply(i, result=None, error=None):
 
 def run_codex(a):
     out = tempfile.NamedTemporaryFile(suffix=".txt", delete=False); out.close()
-    cmd = ["codex", "exec", "--sandbox", "read-only", "--ephemeral", "--color", "never",
+    cmd = ["codex", "exec", "--sandbox", "workspace-write", "-c", "approval_policy=\"never\"", "--ephemeral", "--color", "never",
            "-C", REPO, "-c", 'model_reasoning_effort="%s"' % a.get("effort", "medium"),
            "-o", out.name]
     if a.get("model"): cmd += ["-m", a["model"]]
