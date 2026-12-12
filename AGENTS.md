@@ -11,3 +11,14 @@
 
 ## Rules
 - Do not push to any remote unless Rick asks.
+- Never use the agibso Gmail address for any purpose other than Amazon. All other email, registration, and identity actions must use rickles@jointhecrew.co or Rick's other approved addresses.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on ricklesgibson/agenthon-2026 (use the gh CLI). See docs/agents/issue-tracker.md.
+
+### Domain docs
+
+Single-context: one GLOSSARY.md and docs/adr/ at the repo root, created lazily. See docs/agents/domain.md.
