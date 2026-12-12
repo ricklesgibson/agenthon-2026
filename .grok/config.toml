@@ -1,0 +1,4 @@
+[mcp_servers.codex]
+command = "python3"
+args = ["/workspace/agenthon-2026/tools/codex-mcp/server.py"]
+enabled = true
