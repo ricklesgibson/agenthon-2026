@@ -48,11 +48,11 @@ def write_certificate(root: Path, certificate: dict, preserve: bool) -> dict:
     return certificate
 
 
-def audit(root: Path, fix: bool, no_ai: bool) -> dict:
+def audit(root: Path, fix: bool, no_ai: bool, persona: str = "santa") -> dict:
     before = scan(root)
     changes = plan(root, before)
     diff = render_diff(root, changes, before)
-    jokes = roast(before, no_ai=no_ai)
+    jokes = roast(before, no_ai=no_ai, persona=persona)
 
     if fix:
         for change in changes:
@@ -80,6 +80,8 @@ def audit(root: Path, fix: bool, no_ai: bool) -> dict:
             for joke in jokes.roasts
         ],
         "roast_source": jokes.source,
+        "persona": persona,
+        "raw_values_blocked": sum(1 for finding in before if getattr(finding, "raw_value", "")),
         "diff": diff,
         "applied": fix,
         "secrets_exposed_to_ai": jokes.secrets_exposed,
@@ -90,12 +92,23 @@ def audit(root: Path, fix: bool, no_ai: bool) -> dict:
     }
 
 
+def coal_meter(findings: list, width: int = 20) -> str:
+    total = sum(finding["severity"] for finding in findings)
+    pct = min(100, round(100 * total / max(1, 5 * len(findings)))) if findings else 0
+    filled = round(width * pct / 100)
+    return f"[{'█' * filled}{'-' * (width - filled)}] {pct}% COAL"
+
+
 def dashboard(report: dict) -> None:
     console = Console()
-    console.print(Panel(
-        Text(f"Secrets Exposed to AI: {report['secrets_exposed_to_ai']}", style="bold bright_green"),
-        title="Santa’s Security Elf", border_style="green",
-    ))
+    banner = Text(f"Secrets Exposed to AI: {report['secrets_exposed_to_ai']}\n", style="bold bright_green")
+    banner.append(
+        f"Redaction wall: blocked {report.get('raw_values_blocked', 0)} raw secret value(s) from leaving "
+        "localhost — only file/line/type/6-char prefix sent to Grok",
+        style="green",
+    )
+    console.print(Panel(banner, title="Santa’s Security Elf", border_style="green"))
+    console.print(Text("Coal Meter " + coal_meter(report["findings"]), style="bold bright_red"))
     table = Table(title="Naughty List", header_style="bold bright_red")
     for column in ("File", "Line", "Finding", "Coal Severity", "Masked Value"):
         table.add_column(column)
@@ -120,7 +133,7 @@ def dashboard(report: dict) -> None:
         roast_lines.append(joke["fix"], style="green")
     console.print(Panel(
         roast_lines or Text("Nothing to roast."),
-        title=f"Grok roasts ({report['roast_source']})", border_style="magenta",
+        title=f"Grok roasts ({report['roast_source']}, persona: {report.get('persona', 'santa')})", border_style="magenta",
     ))
 
     diff = Text()
@@ -139,6 +152,11 @@ def dashboard(report: dict) -> None:
     certificate.append(f"Saved to {CERTIFICATE}", style="dim")
     border = "green" if result["status"] == "Nice List" else "yellow"
     console.print(Panel(certificate, title="Nice List certificate", border_style=border))
+    if report["remaining_findings"] == 0:
+        console.print(Panel(
+            Text("★  OFFICIAL NICE LIST SEAL  ★\nVerified by Santa’s Security Elf — 0 findings remain", style="bold bright_green", justify="center"),
+            border_style="bright_green",
+        ))
 
 
 def main() -> int:
@@ -152,6 +170,7 @@ def main() -> int:
     mode.add_argument("--dry-run", action="store_true", help="preview edits (the default)")
     parser.add_argument("--json", action="store_true", help="emit a JSON report")
     parser.add_argument("--no-ai", action="store_true", help="use deterministic local roasts")
+    parser.add_argument("--persona", default="santa", choices=["santa", "grumpy-santa", "gordon-ramsay", "head-elf"], help="roast voice")
     args = parser.parse_args()
     if args.demo and args.dry_run:
         parser.error("--demo always applies fixes")
@@ -167,7 +186,7 @@ def main() -> int:
             else:
                 Console().print("[green]Restored the Naughty List workshop.[/green]")
             return 0
-        report = audit(root, fix=args.demo or args.fix, no_ai=args.no_ai)
+        report = audit(root, fix=args.demo or args.fix, no_ai=args.no_ai, persona=args.persona)
     except (OSError, UnicodeError, subprocess.SubprocessError):
         message = "Audit could not finish. Check file access and confirm Git is installed."
         if args.json:

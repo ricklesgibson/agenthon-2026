@@ -172,3 +172,12 @@ def test_cli_no_ai_json(workshop):
     assert not report["applied"]
     assert (workshop / CERTIFICATE).is_file()
     assert (workshop / ".env").stat().st_size > 0
+
+
+def test_persona_switches_system_prompt():
+    from auditor.grok_roaster import build_messages, system_prompt
+    import pytest
+    assert "Gordon Ramsay" in build_messages([], "gordon-ramsay")[0]["content"]
+    assert "Gordon Ramsay" not in system_prompt("santa")
+    with pytest.raises(ValueError):
+        system_prompt("grinch")

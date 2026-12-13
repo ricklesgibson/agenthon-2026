@@ -75,9 +75,23 @@ def assert_no_secrets(payload_json: str, raw_values) -> int:
     return exposed
 
 
-def build_messages(redacted_findings: list[dict]) -> list[dict]:
+PERSONAS = {
+    "santa": "Roast in the voice of jolly Santa Claus.",
+    "grumpy-santa": "Roast in the voice of an exhausted, grumpy Santa on Christmas Eve who has seen too many leaked keys.",
+    "gordon-ramsay": "Roast in the voice of Gordon Ramsay screaming at a North Pole kitchen, with chef insults, but keep it PG.",
+    "head-elf": "Roast in the voice of a fussy, by-the-book Head Elf of workshop compliance.",
+}
+
+
+def system_prompt(persona: str = "santa") -> str:
+    if persona not in PERSONAS:
+        raise ValueError(f"Unknown persona: {persona}")
+    return SYSTEM_PROMPT + " " + PERSONAS[persona]
+
+
+def build_messages(redacted_findings: list[dict], persona: str = "santa") -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt(persona)},
         {"role": "user", "content": json.dumps(redacted_findings, ensure_ascii=False)},
     ]
 
@@ -89,7 +103,7 @@ class RoastResult:
     source: str
 
 
-def roast(findings: list[Finding], no_ai: bool = False) -> RoastResult:
+def roast(findings: list[Finding], no_ai: bool = False, persona: str = "santa") -> RoastResult:
     fallback = []
     for finding in findings:
         joke, advice = FALLBACK.get(finding.kind, DEFAULT_ROAST)
@@ -100,7 +114,7 @@ def roast(findings: list[Finding], no_ai: bool = False) -> RoastResult:
 
     request = {
         "model": MODEL,
-        "messages": build_messages([finding.redacted() for finding in findings]),
+        "messages": build_messages([finding.redacted() for finding in findings], persona),
         "response_format": {"type": "json_object"},
     }
     try:
